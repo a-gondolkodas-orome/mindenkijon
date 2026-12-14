@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Páros Sorrend-értékelő Csapatjáték</title>
+  <!-- Tailwind CSS betöltése -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter betűtípus -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    // Tailwind testreszabása a modern felülethez és tabuláris számokhoz
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03)',
+            'card': '0 10px 30px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -2px rgba(15, 23, 42, 0.03)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Finom átmenetek és tabuláris számok a stabil pontszám-kijelzéshez */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Egyedi görgetősáv finom hangolása */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased selection:bg-indigo-600 selection:text-white">
+
+  <!-- Kompakt felső vezérlősáv -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+        </div>
+        <h1 class="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
+          Páros sorrend-összehasonlító játék
+        </h1>
+        <span class="hidden rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/15 sm:inline-flex">
+          <span id="summary-k" class="tabular-nums">5</span> elem · eddig <span id="summary-live-pairs" class="tabular-nums">0</span>/<span id="summary-total-pairs" class="tabular-nums">10</span> pár · <span id="summary-teams-count" class="tabular-nums">3</span> csapat
+        </span>
+      </div>
+
+      <!-- Kompakt vezérlők: k beállítása, új csapat, gyors gombok -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <!-- k hossz beállítása (2-15) -->
+        <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-0.5">
+          <label for="input-k" class="mr-1 text-[11px] font-bold text-slate-600">k:</label>
+          <button
+            type="button"
+            id="btn-k-minus"
+            aria-label="k csökkentése"
+            class="flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold text-slate-700 hover:bg-slate-200/70"
+          >−</button>
+          <input
+            type="number"
+            id="input-k"
+            min="2"
+            max="15"
+            value="5"
+            class="tabular-nums h-6 w-9 border-0 bg-transparent text-center text-xs font-extrabold text-slate-900 focus:outline-none"
+          />
+          <button
+            type="button"
+            id="btn-k-plus"
+            aria-label="k növelése"
+            class="flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold text-slate-700 hover:bg-slate-200/70"
+          >+</button>
+        </div>
+
+        <!-- Új csapat hozzáadása -->
+        <form id="form-add-team" class="flex items-center gap-1">
+          <input
+            type="text"
+            id="input-new-team"
+            maxlength="32"
+            placeholder="Új csapatnév..."
+            class="h-7 w-28 rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none sm:w-36"
+          />
+          <button
+            type="submit"
+            class="inline-flex h-7 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <span>+ Csapat</span>
+          </button>
+        </form>
+
+        <!-- Gyors műveleti gombok -->
+        <button
+          type="button"
+          id="btn-toggle-all-guesses"
+          class="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+          title="Összes tipp elrejtése vagy mutatása"
+        >
+          <span id="label-all-guesses">Tippek elrejtése</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-load-sample"
+          class="inline-flex h-7 items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+        >
+          Mintaadatok
+        </button>
+
+        <button
+          type="button"
+          id="btn-reset-all"
+          class="inline-flex h-7 items-center rounded-lg border border-rose-200 bg-white px-2 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50"
+        >
+          Törlés
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Visszajelző üzenetsáv (alert() helyett) -->
+  <div id="toast-container" class="pointer-events-none fixed bottom-3 right-3 z-50 flex max-w-xs flex-col gap-1.5"></div>
+
+  <!-- Kompakt fő tartalom -->
+  <main class="mx-auto max-w-6xl space-y-2.5 px-3 py-2.5 sm:px-4">
+
+    <!-- Rövid szabály + élő párszám sáv -->
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">
+      <p class="leading-snug">
+        Betűk (A–Z, á–ű) és számok (0–9) is megadhatók. A megoldás minden új karakternél (<strong id="live-sol-m" class="tabular-nums text-slate-900">0</strong>/<strong id="rule-k-display" class="tabular-nums text-slate-900">5</strong>) bővül: az eddigi megoldáspárok száma <strong id="live-sol-pairs" class="tabular-nums text-emerald-700">0</strong> (<span class="font-mono text-[11px]">m·(m−1)/2</span>), teljes <strong id="rule-k-display-2" class="text-slate-800">5</strong> elemnél <strong id="rule-pairs-display" class="tabular-nums text-indigo-700">10</strong> pár.
+      </p>
+      <span class="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums">
+        Eddigi pár: <span id="live-pairs-badge">0</span> / <span id="k-pairs-hint">10</span>
+      </span>
+    </div>
+
+    <!-- Hivatalos megoldás kompakt sora (karakterenként) -->
+    <section aria-label="Hivatalos megoldás" class="rounded-xl border border-emerald-200/90 bg-white px-3 py-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+            Megoldás
+          </span>
+          <div id="solution-slots-container" class="flex flex-wrap items-center gap-1"></div>
+          <span id="solution-status-badge" class="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 tabular-nums">
+            0 / 5 karakter · 0 / 10 pár
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            id="btn-toggle-solution-visibility"
+            class="inline-flex h-7 items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+          >
+            <span id="label-solution-eye">Elrejt</span>
+          </button>
+          <button
+            type="button"
+            id="btn-clear-solution"
+            class="inline-flex h-7 items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+          >
+            Ürít
+          </button>
+        </div>
+      </div>
+      <div id="solution-warnings" class="mt-1 text-[11px]"></div>
+    </section>
+
+    <!-- Csapatok kompakt listája (vékony soros elrendezés, külön dobozok nélkül) -->
+    <section aria-label="Csapatok és tippjeik" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50/90 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div class="flex items-center gap-2">
+          <span>Csapatok listája</span>
+          <span id="teams-badge-count" class="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 tabular-nums">3</span>
+        </div>
+        <span class="hidden sm:inline">Név · Tipp (betű/szám) · Élő találat · Részletek</span>
+      </div>
+
+      <!-- Vékony vonalakkal elválasztott sorok konténere -->
+      <div id="teams-list" class="divide-y divide-slate-200/80"></div>
+    </section>
+
+  </main>
+
+  <!-- Egyedi megerősítő dialógus (confirm() helyett) -->
+  <div
+    id="confirm-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirm-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+  >
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+      <div class="flex items-start gap-3.5">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900">Biztosan törlöd az összes adatot?</h3>
+          <p id="confirm-modal-desc" class="mt-1.5 text-sm leading-relaxed text-slate-600">
+            Ez a művelet törli az összes csapatot, a beírt tippeket és a megoldást is, majd visszaállítja az alapértelmezett játékállapotot.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          id="btn-modal-cancel"
+          class="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          Mégse
+        </button>
+        <button
+          type="button"
+          id="btn-modal-confirm"
+          class="inline-flex h-10 items-center justify-center rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white shadow-sm shadow-rose-600/20 transition hover:bg-rose-700"
+        >
+          Igen, törlés
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alkalmazás logikája -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. ÁLLAPOT (STATE) ÉS KONSTANSOK
+      // =========================================================================
+      const MIN_K = 2;
+      const MAX_K = 20;
+
+      /**
+       * Alapértelmezett csapatok létrehozása új játékhoz.
+       * @returns {Array<{id: string, name: string, guessChars: string[], hidden: boolean, detailsOpen: boolean}>}
+       */
+      function createDefaultTeams() {
+        return [
+          { id: generateId(), name: '1. Csapat', guessChars: [], hidden: false, detailsOpen: false },
+          { id: generateId(), name: '2. Csapat', guessChars: [], hidden: false, detailsOpen: false },
+          { id: generateId(), name: '3. Csapat', guessChars: [], hidden: false, detailsOpen: false },
+        ];
+      }
+
+      /**
+       * Példa adatok a gyors kipróbáláshoz és ellenőrzéshez (betűkkel és számokkal).
+       */
+      function createSampleState() {
+        return {
+          k: 5,
+          solutionChars: ['Á', 'B', '3', 'É', '9'],
+          solutionHidden: false,
+          allGuessesHidden: false,
+          teams: [
+            { id: generateId(), name: 'Villámok', guessChars: ['á', 'b', '3', 'é', '9'], hidden: false, detailsOpen: false },
+            { id: generateId(), name: 'Sasok', guessChars: ['Á', '3', 'B', '9', 'É'], hidden: false, detailsOpen: false },
+            { id: generateId(), name: 'Kódvadászok', guessChars: ['9', 'É', '3', 'B', 'Á'], hidden: false, detailsOpen: false },
+            { id: generateId(), name: 'Tűzrókák', guessChars: ['Á', 'É', '3', '', ''], hidden: false, detailsOpen: false },
+          ],
+        };
+      }
+
+      let state = {
+        k: 5,
+        solutionChars: Array(5).fill(''),
+        solutionHidden: false,
+        allGuessesHidden: false,
+        teams: createDefaultTeams(),
+      };
+
+      // Fókuszban lévő karaktermező metaadatai (újrarenderelésnél megőrizzük)
+      let pendingFocus = null; // { type: 'solution' | 'guess', teamId?: string, index: number }
+
+      // Egyedi azonosító generátor
+      function generateId() {
+        return 'id_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+      }
+
+      // Biztosítja, hogy a tömb pontosan `k` elemű legyen
+      function normalizeSlots(arr, k) {
+        const next = Array.isArray(arr) ? arr.slice(0, k) : [];
+        while (next.length < k) {
+          next.push('');
+        }
+        return next;
+      }
+
+      // Egységes karakter-normalizálás betűkhöz (ékezetes magyar betűkkel is) és számokhoz
+      function normalizeToken(ch) {
+        return String(ch || '').trim().toLocaleLowerCase('hu-HU');
+      }
+
+      /**
+       * Visszaadja egy karaktersorozat nem üres elemeit (első előfordulás szerinti
+       * sorrendben és normalizált kulccsal), hogy a közös elemek halmaza egyértelmű legyen.
+       */
+      function extractUniqueSequence(chars, k) {
+        const slots = normalizeSlots(chars, k);
+        const result = [];
+        const seen = new Set();
+
+        for (let i = 0; i < slots.length; i++) {
+          const raw = String(slots[i] || '').trim();
+          if (!raw) continue;
+          const norm = normalizeToken(raw);
+          if (!seen.has(norm)) {
+            seen.add(norm);
+            result.push({
+              raw,
+              norm,
+              index: i,
+            });
+          }
+        }
+        return result;
+      }
+
+      // =========================================================================
+      // 2. KÖZÖS KARAKTEREK ALAPÚ PÁROS SORREND-ÉRTÉKELÉSI LOGIKA
+      // =========================================================================
+
+      /**
+       * Kiszámítja C(n, 2) = n * (n - 1) / 2 értéket.
+       * @param {number} n
+       * @returns {number}
+       */
+      function comb2(n) {
+        if (n < 2) return 0;
+        return (n * (n - 1)) / 2;
+      }
+
+      /**
+       * Visszaadja a megoldásban eddig megadott (nem üres) karaktereket a beírási sorrendjükben.
+       */
+      function getFilledSolutionEntries(solutionChars, k) {
+        const slots = normalizeSlots(solutionChars, k);
+        const entries = [];
+        for (let i = 0; i < slots.length; i++) {
+          const raw = String(slots[i] || '').trim();
+          if (raw.length > 0) {
+            entries.push({
+              raw,
+              norm: normalizeToken(raw),
+              solIndex: i,
+            });
+          }
+        }
+        return entries;
+      }
+
+      /**
+       * Folyamatosan értékeli egy csapat tippjét a megoldással KÖZÖS karakterek alapján.
+       * - Közös karakterek: azok az elemek, amelyek mind a jelenlegi megoldásban,
+       *   mind a csapat tippjében szerepelnek (c darab közös karakter).
+       * - Aktuális lehetséges párok száma (max. pontszám): P_max = c * (c - 1) / 2.
+       * - Csak azokat az (a, b) párokat értékeljük, ahol mind a, mind b közös karakter,
+       *   és a megoldásbeli relatív sorrendjük megegyezik a tippbeli relatív sorrendjükkel.
+       *
+       * @param {string[]} guessCharsRaw
+       * @param {string[]} solutionCharsRaw
+       * @param {number} k
+       */
+      function evaluateTeamGuessByCommonChars(guessCharsRaw, solutionCharsRaw, k) {
+        const fullTargetPairs = comb2(k);
+        const solSeq = extractUniqueSequence(solutionCharsRaw, k);
+        const guessSeq = extractUniqueSequence(guessCharsRaw, k);
+
+        const guessNormSet = new Set(guessSeq.map((item) => item.norm));
+        const guessPosMap = new Map(guessSeq.map((item, idx) => [item.norm, idx]));
+
+        // Közös karakterek a megoldás sorrendjében (megőrizve a megoldásbeli megjelenítési karaktert is)
+        const commonChars = solSeq
+          .filter((item) => guessNormSet.has(item.norm))
+          .map((item, solOrderIdx) => ({
+            raw: item.raw,
+            norm: item.norm,
+            solOrderIdx,
+            guessOrderIdx: guessPosMap.get(item.norm),
+          }));
+
+        const commonCount = commonChars.length; // c
+        const commonMaxPairs = comb2(commonCount); // P_max = c * (c - 1) / 2
+
+        let matchedCount = 0;
+        const pairResults = [];
+
+        for (let i = 0; i < commonChars.length; i++) {
+          for (let j = i + 1; j < commonChars.length; j++) {
+            const a = commonChars[i];
+            const b = commonChars[j];
+
+            // A közös karakterek listája a megoldás sorrendjében halad, így a.solOrderIdx < b.solOrderIdx.
+            // A pár akkor helyes, ha a tippben is a előzi meg b-t.
+            const isSameRelativeOrder = a.guessOrderIdx < b.guessOrderIdx;
+            if (isSameRelativeOrder) {
+              matchedCount += 1;
+            }
+
+            pairResults.push({
+              a: a.raw,
+              b: b.raw,
+              matched: isSameRelativeOrder,
+              reason: isSameRelativeOrder
+                ? `Helyes sorrend: ${a.raw} a ${b.raw} előtt áll a megoldásban és a tippben is`
+                : `Fordított sorrend: a megoldásban ${a.raw}→${b.raw}, a tippben fordítva`,
+            });
+          }
+        }
+
+        return {
+          filledSolutionCount: solSeq.length,
+          filledGuessCount: guessSeq.length,
+          commonChars,
+          commonCount,
+          commonMaxPairs,
+          fullTargetPairs,
+          matchedCount,
+          pairResults,
+        };
+      }
+
+      /**
+       * Ellenőrzi egy karaktersorozatot ismétlődő karakterek szempontjából (kis-/nagybetű-függetlenül).
+       */
+      function findDuplicates(chars) {
+        const seen = new Set();
+        const duplicates = [];
+        for (const raw of chars || []) {
+          const trimmed = String(raw || '').trim();
+          const norm = normalizeToken(trimmed);
+          if (!norm) continue;
+          if (seen.has(norm)) {
+            if (!duplicates.includes(trimmed)) duplicates.push(trimmed);
+          } else {
+            seen.add(norm);
+          }
+        }
+        return duplicates;
+      }
+
+      // =========================================================================
+      // 3. ÉRTESÍTÉSEK (TOAST) ÉS EGYEDI MEGERŐSÍTŐ ABLAK
+      // =========================================================================
+
+      /**
+       * Barátságos felugró értesítés megjelenítése az oldal jobb alsó sarkában.
+       * @param {string} message
+       * @param {'info'|'success'|'warn'} type
+       */
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const styles = {
+          info: 'border-slate-200 bg-white text-slate-800',
+          success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+          warn: 'border-amber-200 bg-amber-50 text-amber-900',
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg transition-all duration-200 ${styles[type] || styles.info}`;
+        toast.innerHTML = `
+          <span>${escapeHtml(message)}</span>
+          <button type="button" aria-label="Bezárás" class="rounded-lg p-1 text-current opacity-60 hover:opacity-100">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        `;
+
+        const closeBtn = toast.querySelector('button');
+        const removeToast = () => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 180);
+        };
+        closeBtn.addEventListener('click', removeToast);
+
+        container.appendChild(toast);
+        setTimeout(removeToast, 3200);
+      }
+
+      /**
+       * Egyedi megerősítő ablak megnyitása (böngészőbeli confirm() helyett).
+       */
+      function openConfirmModal({ title, description, confirmText = 'Igen, folytatom', onConfirm }) {
+        const modal = document.getElementById('confirm-modal');
+        const titleEl = document.getElementById('confirm-modal-title');
+        const descEl = document.getElementById('confirm-modal-desc');
+        const btnCancel = document.getElementById('btn-modal-cancel');
+        const btnConfirm = document.getElementById('btn-modal-confirm');
+
+        titleEl.textContent = title;
+        descEl.textContent = description;
+        btnConfirm.textContent = confirmText;
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          btnCancel.removeEventListener('click', handleCancel);
+          btnConfirm.removeEventListener('click', handleConfirm);
+          document.removeEventListener('keydown', handleKey);
+        };
+
+        const handleCancel = () => cleanup();
+        const handleConfirm = () => {
+          cleanup();
+          if (typeof onConfirm === 'function') onConfirm();
+        };
+        const handleKey = (e) => {
+          if (e.key === 'Escape') handleCancel();
+        };
+
+        btnCancel.addEventListener('click', handleCancel);
+        btnConfirm.addEventListener('click', handleConfirm);
+        document.addEventListener('keydown', handleKey);
+      }
+
+      // HTML karakterek escape-elése XSS ellen
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // =========================================================================
+      // 4. MEGJELENÍTÉS (RENDERELÉS)
+      // =========================================================================
+
+      function renderAll() {
+        try {
+          renderHeaderAndSummary();
+          renderSolutionSection();
+          renderTeamsSection();
+          restorePendingFocus();
+        } catch (err) {
+          console.error('Renderelési hiba:', err);
+          showToast('Hiba történt a felület frissítése közben.', 'warn');
+        }
+      }
+
+      /**
+       * Fejléc, összefoglaló mutatók és `k` beállító mező szinkronizálása.
+       */
+      function renderHeaderAndSummary() {
+        const fullTargetPairs = comb2(state.k);
+        const filledSolCount = getFilledSolutionEntries(state.solutionChars, state.k).length;
+        const solMaxPairs = comb2(filledSolCount);
+
+        const inputK = document.getElementById('input-k');
+        if (inputK && document.activeElement !== inputK) {
+          inputK.value = String(state.k);
+        }
+
+        document.getElementById('live-sol-m').textContent = String(filledSolCount);
+        document.getElementById('rule-k-display').textContent = String(state.k);
+        document.getElementById('rule-k-display-2').textContent = String(state.k);
+        document.getElementById('live-sol-pairs').textContent = String(solMaxPairs);
+        document.getElementById('rule-pairs-display').textContent = String(fullTargetPairs);
+        document.getElementById('k-pairs-hint').textContent = String(fullTargetPairs);
+        document.getElementById('live-pairs-badge').textContent = String(solMaxPairs);
+
+        document.getElementById('summary-k').textContent = String(state.k);
+        document.getElementById('summary-live-pairs').textContent = String(solMaxPairs);
+        document.getElementById('summary-total-pairs').textContent = String(fullTargetPairs);
+        document.getElementById('summary-teams-count').textContent = String(state.teams.length);
+        document.getElementById('teams-badge-count').textContent = String(state.teams.length);
+
+        const labelAllGuesses = document.getElementById('label-all-guesses');
+        if (labelAllGuesses) {
+          labelAllGuesses.textContent = state.allGuessesHidden ? 'Tippek mutatása' : 'Tippek elrejtése';
+        }
+      }
+
+      /**
+       * Karakterenkénti bemeneti mezők (k darab) létrehozása megoldáshoz vagy csapat tipphez.
+       * Támogatja a betűket (ékezetes magyar betűkkel is) és számokat egyaránt.
+       */
+      function buildCharSlotsElement({
+        chars,
+        k,
+        masked,
+        ariaPrefix,
+        accentBorderClass,
+        slotClassName,
+        onChangeSlots,
+        focusMetaFactory,
+      }) {
+        const slots = normalizeSlots(chars, k);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'inline-flex flex-wrap items-center gap-1';
+
+        for (let i = 0; i < k; i++) {
+          const val = slots[i] || '';
+          const input = document.createElement('input');
+          input.type = masked ? 'password' : 'text';
+          input.maxLength = 1;
+          input.value = val;
+          input.ariaLabel = `${ariaPrefix} ${i + 1}. karakter`;
+          input.placeholder = String(i + 1);
+          input.autocomplete = 'off';
+          input.autocapitalize = 'off';
+          input.spellcheck = false;
+
+          if (focusMetaFactory) {
+            const meta = focusMetaFactory(i);
+            input.dataset.focusType = meta.type;
+            if (meta.teamId) input.dataset.teamId = meta.teamId;
+            input.dataset.slotIndex = String(i);
+          }
+
+          input.className =
+            `${slotClassName} rounded-lg border text-center font-mono text-xs font-extrabold uppercase transition focus:outline-none focus:ring-2 ` +
+            (val
+              ? `${accentBorderClass} text-slate-900`
+              : 'border-slate-300 bg-white text-slate-800 placeholder:font-sans placeholder:text-[10px] placeholder:font-normal placeholder:text-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20');
+
+          input.addEventListener('input', (e) => {
+            const rawChars = Array.from(e.target.value || '');
+            const nextSlots = normalizeSlots(chars, k);
+
+            if (rawChars.length === 0) {
+              nextSlots[i] = '';
+              onChangeSlots(nextSlots, i);
+              return;
+            }
+
+            if (rawChars.length > 1) {
+              for (let offset = 0; offset < rawChars.length && i + offset < k; offset++) {
+                nextSlots[i + offset] = rawChars[offset];
+              }
+              onChangeSlots(nextSlots, Math.min(i + rawChars.length, k - 1));
+              return;
+            }
+
+            nextSlots[i] = rawChars[0];
+            onChangeSlots(nextSlots, Math.min(i + 1, k - 1));
+          });
+
+          input.addEventListener('keydown', (e) => {
+            const nextSlots = normalizeSlots(chars, k);
+            if (e.key === 'Backspace' && !nextSlots[i] && i > 0) {
+              e.preventDefault();
+              nextSlots[i - 1] = '';
+              onChangeSlots(nextSlots, i - 1);
+            } else if (e.key === 'ArrowLeft' && i > 0) {
+              e.preventDefault();
+              onChangeSlots(nextSlots, i - 1);
+            } else if (e.key === 'ArrowRight' && i < k - 1) {
+              e.preventDefault();
+              onChangeSlots(nextSlots, i + 1);
+            }
+          });
+
+          input.addEventListener('paste', (e) => {
+            const pastedText = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+            if (!pastedText) return;
+            e.preventDefault();
+
+            const pastedChars = Array.from(pastedText.replace(/\s+/g, ''));
+            const nextSlots = normalizeSlots(chars, k);
+            for (let offset = 0; offset < pastedChars.length && i + offset < k; offset++) {
+              nextSlots[i + offset] = pastedChars[offset];
+            }
+            onChangeSlots(nextSlots, Math.min(i + pastedChars.length, k - 1));
+          });
+
+          wrapper.appendChild(input);
+        }
+
+        return wrapper;
+      }
+
+      /**
+       * Hivatalos megoldás kompakt sorának kirajzolása (élő párszám-kijelzéssel).
+       */
+      function renderSolutionSection() {
+        const container = document.getElementById('solution-slots-container');
+        const statusBadge = document.getElementById('solution-status-badge');
+        const warningsEl = document.getElementById('solution-warnings');
+        const labelEye = document.getElementById('label-solution-eye');
+
+        state.solutionChars = normalizeSlots(state.solutionChars, state.k);
+        labelEye.textContent = state.solutionHidden ? 'Mutat' : 'Elrejt';
+
+        const filledCount = getFilledSolutionEntries(state.solutionChars, state.k).length;
+        const currentPairs = comb2(filledCount);
+        const totalPairs = comb2(state.k);
+        const complete = filledCount === state.k;
+
+        if (complete) {
+          statusBadge.className =
+            'rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-200 tabular-nums';
+          statusBadge.textContent = `✓ ${filledCount}/${state.k} karakter · ${currentPairs}/${totalPairs} pár`;
+        } else {
+          statusBadge.className =
+            'rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 tabular-nums';
+          statusBadge.textContent = `${filledCount}/${state.k} karakter · ${currentPairs}/${totalPairs} pár`;
+        }
+
+        container.innerHTML = '';
+        const slotsEl = buildCharSlotsElement({
+          chars: state.solutionChars,
+          k: state.k,
+          masked: state.solutionHidden,
+          ariaPrefix: 'Megoldás',
+          accentBorderClass: 'border-emerald-500 bg-emerald-50/70',
+          slotClassName: 'h-7 w-7',
+          focusMetaFactory: (idx) => ({ type: 'solution', index: idx }),
+          onChangeSlots: (nextSlots, nextFocusIdx) => {
+            state.solutionChars = nextSlots;
+            pendingFocus = { type: 'solution', index: nextFocusIdx };
+            renderAll();
+          },
+        });
+        container.appendChild(slotsEl);
+
+        const duplicates = findDuplicates(state.solutionChars);
+        warningsEl.innerHTML = duplicates.length > 0
+          ? `<span class="font-medium text-amber-700">Figyelem: ismétlődő karakter a megoldásban: <strong>${escapeHtml(duplicates.join(', '))}</strong></span>`
+          : '';
+      }
+
+      /**
+       * Csapatok kompakt, vékony soros listájának kirajzolása (élő találatszámlálóval).
+       */
+      function renderTeamsSection() {
+        const listEl = document.getElementById('teams-list');
+        const activeTeamNameId = document.activeElement?.dataset?.teamNameId || null;
+        const nameSelStart = document.activeElement?.selectionStart ?? null;
+        const nameSelEnd = document.activeElement?.selectionEnd ?? null;
+
+        if (state.teams.length === 0) {
+          listEl.innerHTML = `
+            <div class="px-3 py-6 text-center text-xs text-slate-500">
+              Még nincs csapat a listában. Adj meg egy nevet felül, és kattints a <strong>+ Csapat</strong> gombra.
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = '';
+
+        state.teams.forEach((team, idx) => {
+          team.guessChars = normalizeSlots(team.guessChars, state.k);
+          const isMasked = state.allGuessesHidden || team.hidden;
+          const dupes = findDuplicates(team.guessChars);
+          const evalRes = evaluateTeamGuessByCommonChars(
+            team.guessChars,
+            state.solutionChars,
+            state.k
+          );
+
+          const rowWrapper = document.createElement('div');
+          rowWrapper.className = 'transition hover:bg-slate-50/70';
+
+          // Fő vékony sor
+          const mainRow = document.createElement('div');
+          mainRow.className = 'flex flex-col gap-1.5 px-3 py-1.5 lg:flex-row lg:items-center lg:justify-between';
+
+          // Bal/középső rész: sorszám + csapatnév + karakterenkénti tippmezők
+          const leftGroup = document.createElement('div');
+          leftGroup.className = 'flex flex-wrap items-center gap-2';
+
+          const numSpan = document.createElement('span');
+          numSpan.className = 'w-5 shrink-0 text-[11px] font-bold text-slate-400 tabular-nums';
+          numSpan.textContent = `${idx + 1}.`;
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.dataset.teamNameId = team.id;
+          nameInput.value = team.name;
+          nameInput.maxLength = 32;
+          nameInput.ariaLabel = 'Csapatnév';
+          nameInput.placeholder = 'Csapatnév';
+          nameInput.className =
+            'h-7 w-28 sm:w-32 shrink-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none';
+
+          const guessSlotsEl = buildCharSlotsElement({
+            chars: team.guessChars,
+            k: state.k,
+            masked: isMasked,
+            ariaPrefix: `${team.name || 'Csapat'} tipp`,
+            accentBorderClass: 'border-indigo-400 bg-indigo-50/40',
+            slotClassName: 'h-7 w-7',
+            focusMetaFactory: (slotIdx) => ({ type: 'guess', teamId: team.id, index: slotIdx }),
+            onChangeSlots: (nextSlots, nextFocusIdx) => {
+              team.guessChars = nextSlots;
+              pendingFocus = { type: 'guess', teamId: team.id, index: nextFocusIdx };
+              renderAll();
+            },
+          });
+
+          leftGroup.appendChild(numSpan);
+          leftGroup.appendChild(nameInput);
+          leftGroup.appendChild(guessSlotsEl);
+
+          if (dupes.length > 0) {
+            const dupeBadge = document.createElement('span');
+            dupeBadge.className = 'rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800';
+            dupeBadge.textContent = `Ismétlődés: ${dupes.join(', ')}`;
+            leftGroup.appendChild(dupeBadge);
+          }
+
+          // Jobb rész: közös karakterek alapján számolt folyamatos találat + max pont + teljes cél
+          const rightGroup = document.createElement('div');
+          rightGroup.className = 'flex flex-wrap items-center justify-between gap-2 pl-7 lg:justify-end lg:pl-0';
+
+          let scoreHtml = '';
+          if (evalRes.commonMaxPairs > 0) {
+            const isPerfectCommon = evalRes.matchedCount === evalRes.commonMaxPairs;
+            scoreHtml = `
+              <span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums ${
+                isPerfectCommon
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/15'
+              }" title="Közös karakterek (${evalRes.commonCount} db): ${evalRes.matchedCount} helyes pár az aktuális ${evalRes.commonMaxPairs} közös párból (végső cél k=${state.k} esetén: ${evalRes.fullTargetPairs} pár)">
+                ${evalRes.matchedCount} / ${evalRes.commonMaxPairs} pár
+                <span class="text-[11px] font-semibold opacity-75">(${evalRes.commonCount} közös · max ${evalRes.fullTargetPairs})</span>
+              </span>
+            `;
+          } else {
+            const missingHint =
+              evalRes.filledSolutionCount === 0
+                ? 'nincs még megoldás'
+                : evalRes.filledGuessCount === 0
+                ? 'nincs még tipp'
+                : `${evalRes.commonCount} közös elem`;
+            scoreHtml = `
+              <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums" title="Legalább 2 közös karakter kell a párokhoz (${missingHint}). Végső max: ${evalRes.fullTargetPairs} pár.">
+                0 / 0 pár <span class="opacity-75">(${missingHint} · max ${evalRes.fullTargetPairs})</span>
+              </span>
+            `;
+          }
+
+          const actionsHtml = `
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                data-action="toggle-hide-team"
+                data-team-id="${escapeHtml(team.id)}"
+                class="h-6 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
+                title="${isMasked ? 'Tipp mutatása' : 'Tipp elrejtése'}"
+              >
+                ${isMasked ? 'Mutat' : 'Elrejt'}
+              </button>
+              <button
+                type="button"
+                data-action="toggle-details"
+                data-team-id="${escapeHtml(team.id)}"
+                class="h-6 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-50"
+              >
+                ${team.detailsOpen ? 'Bezár' : 'Párok'}
+              </button>
+              <button
+                type="button"
+                data-action="remove-team"
+                data-team-id="${escapeHtml(team.id)}"
+                class="flex h-6 w-6 items-center justify-center rounded-md border border-transparent text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                title="Csapat törlése"
+                aria-label="Csapat törlése"
+              >
+                ×
+              </button>
+            </div>
+          `;
+
+          rightGroup.innerHTML = scoreHtml + actionsHtml;
+
+          mainRow.appendChild(leftGroup);
+          mainRow.appendChild(rightGroup);
+          rowWrapper.appendChild(mainRow);
+
+          // Lenychitható pár-bontás sora
+          if (team.detailsOpen) {
+            rowWrapper.appendChild(renderCompactPairsDetailElement(evalRes));
+          }
+
+          listEl.appendChild(rowWrapper);
+        });
+
+        // Csapatnév input eseménykezelők
+        listEl.querySelectorAll('input[data-team-name-id]').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            const teamId = e.target.dataset.teamNameId;
+            const team = state.teams.find((t) => t.id === teamId);
+            if (team) {
+              team.name = e.target.value;
+            }
+          });
+        });
+
+        // Akciógombok eseménykezelői
+        listEl.querySelectorAll('button[data-action="toggle-hide-team"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const team = state.teams.find((t) => t.id === btn.dataset.teamId);
+            if (team) {
+              team.hidden = !team.hidden;
+              renderTeamsSection();
+              restorePendingFocus();
+            }
+          });
+        });
+
+        listEl.querySelectorAll('button[data-action="toggle-details"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const team = state.teams.find((t) => t.id === btn.dataset.teamId);
+            if (team) {
+              team.detailsOpen = !team.detailsOpen;
+              renderTeamsSection();
+              restorePendingFocus();
+            }
+          });
+        });
+
+        listEl.querySelectorAll('button[data-action="remove-team"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.teams = state.teams.filter((t) => t.id !== btn.dataset.teamId);
+            renderAll();
+            showToast('Csapat eltávolítva.', 'info');
+          });
+        });
+
+        // Csapatnév fókusz megőrzése gépelés közben
+        if (activeTeamNameId) {
+          const el = listEl.querySelector(`input[data-team-name-id="${activeTeamNameId}"]`);
+          if (el && document.activeElement !== el) {
+            el.focus();
+            if (nameSelStart !== null && nameSelEnd !== null) {
+              el.setSelectionRange(nameSelStart, nameSelEnd);
+            }
+          }
+        }
+      }
+
+      /**
+       * Kompakt lenyitható pár-részletező elem egy csapathoz (közös karakterekből képzett párok).
+       */
+      function renderCompactPairsDetailElement(evalRes) {
+        const box = document.createElement('div');
+        box.className = 'border-t border-slate-100 bg-slate-50/90 px-3 py-2 text-[11px]';
+
+        const commonListText =
+          evalRes.commonChars.length > 0
+            ? evalRes.commonChars.map((c) => c.raw.toUpperCase()).join(', ')
+            : 'nincs';
+
+        if (evalRes.commonMaxPairs === 0) {
+          box.innerHTML = `<span class="font-medium text-slate-600">Közös karakterek (${evalRes.commonCount}): <strong>${escapeHtml(commonListText)}</strong> — legalább 2 közös karakter kell a párok képzéséhez (0 / 0 aktuális pár, végső max: ${evalRes.fullTargetPairs} pár).</span>`;
+          return box;
+        }
+
+        const chips = evalRes.pairResults
+          .map((p) => {
+            const badgeStyle = p.matched
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800';
+            const icon = p.matched ? '✓' : '✗';
+            return `<span title="${escapeHtml(p.reason)}" class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono font-semibold ${badgeStyle}">${icon} ${escapeHtml(p.a)}${escapeHtml(p.b)}</span>`;
+          })
+          .join('');
+
+        box.innerHTML = `
+          <div class="mb-1 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+            <span class="font-semibold uppercase tracking-wider">Közös karakterek (${evalRes.commonCount} db: ${escapeHtml(commonListText)}) · Aktuális max: ${evalRes.commonMaxPairs} pár · Végső max: ${evalRes.fullTargetPairs} pár</span>
+            <span>✓ azonos sorrend · ✗ fordított sorrend</span>
+          </div>
+          <div class="flex flex-wrap gap-1">${chips}</div>
+        `;
+        return box;
+      }
+
+      /**
+       * Fókusz visszaállítása karaktermező módosítása után.
+       */
+      function restorePendingFocus() {
+        if (!pendingFocus) return;
+        const current = pendingFocus;
+        pendingFocus = null;
+
+        let selector = '';
+        if (current.type === 'solution') {
+          selector = `input[data-focus-type="solution"][data-slot-index="${current.index}"]`;
+        } else if (current.type === 'guess' && current.teamId) {
+          selector = `input[data-focus-type="guess"][data-team-id="${current.teamId}"][data-slot-index="${current.index}"]`;
+        }
+
+        if (!selector) return;
+        const target = document.querySelector(selector);
+        if (target) {
+          target.focus();
+          if (typeof target.select === 'function') {
+            target.select();
+          }
+        }
+      }
+
+      // =========================================================================
+      // 5. ESEMÉNYKEZELŐK ÉS MŰVELETEK
+      // =========================================================================
+
+      /**
+       * Új `k` hosszúság beállítása érvényes tartományon belül [MIN_K, MAX_K].
+       */
+      function setSequenceLength(newK) {
+        const parsed = Number.parseInt(newK, 10);
+        if (Number.isNaN(parsed)) return;
+
+        const clamped = Math.max(MIN_K, Math.min(MAX_K, parsed));
+        if (clamped !== parsed) {
+          showToast(`A k értéke ${MIN_K} és ${MAX_K} között lehet.`, 'warn');
+        }
+
+        state.k = clamped;
+        state.solutionChars = normalizeSlots(state.solutionChars, state.k);
+        state.teams.forEach((team) => {
+          team.guessChars = normalizeSlots(team.guessChars, state.k);
+        });
+
+        renderAll();
+      }
+
+      function bindEvents() {
+        // k szám módosítása gombokkal és inputtal
+        document.getElementById('btn-k-minus').addEventListener('click', () => {
+          setSequenceLength(state.k - 1);
+        });
+
+        document.getElementById('btn-k-plus').addEventListener('click', () => {
+          setSequenceLength(state.k + 1);
+        });
+
+        document.getElementById('input-k').addEventListener('change', (e) => {
+          setSequenceLength(e.target.value);
+        });
+
+        // Új csapat felvétele űrlappal / Enterrel
+        document.getElementById('form-add-team').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('input-new-team');
+          const trimmed = (input.value || '').trim();
+          const name = trimmed || `${state.teams.length + 1}. Csapat`;
+
+          state.teams.push({
+            id: generateId(),
+            name,
+            guessChars: Array(state.k).fill(''),
+            hidden: state.allGuessesHidden,
+            detailsOpen: false,
+          });
+
+          input.value = '';
+          input.focus();
+          renderAll();
+          showToast(`"${name}" hozzáadva.`, 'success');
+        });
+
+        // Összes csapat tippjének elrejtése / mutatása
+        document.getElementById('btn-toggle-all-guesses').addEventListener('click', () => {
+          state.allGuessesHidden = !state.allGuessesHidden;
+          state.teams.forEach((t) => {
+            t.hidden = state.allGuessesHidden;
+          });
+          renderAll();
+          showToast(
+            state.allGuessesHidden ? 'Minden tipp elrejtve.' : 'Minden tipp látható.',
+            'info'
+          );
+        });
+
+        // Megoldás elrejtése / mutatása
+        document.getElementById('btn-toggle-solution-visibility').addEventListener('click', () => {
+          state.solutionHidden = !state.solutionHidden;
+          renderSolutionSection();
+          restorePendingFocus();
+        });
+
+        // Megoldás mezők ürítése
+        document.getElementById('btn-clear-solution').addEventListener('click', () => {
+          state.solutionChars = Array(state.k).fill('');
+          pendingFocus = { type: 'solution', index: 0 };
+          renderAll();
+          showToast('Megoldás kiürítve.', 'info');
+        });
+
+        // Mintaadatok betöltése
+        document.getElementById('btn-load-sample').addEventListener('click', () => {
+          state = createSampleState();
+          renderAll();
+          showToast('Mintaadatok betöltve (k = 5, 10 pár).', 'success');
+        });
+
+        // Összes adat törlése megerősítő ablakkal
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+          openConfirmModal({
+            title: 'Összes játékadat törlése',
+            description:
+              'Biztosan törölni szeretnéd az összes csapatot, tippet és a megoldást?',
+            confirmText: 'Törlés',
+            onConfirm: () => {
+              state = {
+                k: 5,
+                solutionChars: Array(5).fill(''),
+                solutionHidden: false,
+                allGuessesHidden: false,
+                teams: createDefaultTeams(),
+              };
+              renderAll();
+              showToast('Minden adat törölve.', 'info');
+            },
+          });
+        });
+      }
+
+      // =========================================================================
+      // 6. INDÍTÁS
+      // =========================================================================
+      document.addEventListener('DOMContentLoaded', () => {
+        bindEvents();
+        renderAll();
+      });
+    })();
+  </script>
+</body>
+</html>
